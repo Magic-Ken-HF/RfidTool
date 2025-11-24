@@ -1,0 +1,8 @@
+#文件夹
+build/
+dist/
+.venv/
+result/
+.idea/
+__pycache__/
+#文件
