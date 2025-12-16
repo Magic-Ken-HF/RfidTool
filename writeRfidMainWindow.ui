@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>678</width>
-    <height>623</height>
+    <width>662</width>
+    <height>759</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -167,7 +167,7 @@ QPushButton:pressed {
    <property name="geometry">
     <rect>
      <x>30</x>
-     <y>251</y>
+     <y>421</y>
      <width>561</width>
      <height>261</height>
     </rect>
@@ -180,7 +180,7 @@ QPushButton:pressed {
    <property name="geometry">
     <rect>
      <x>460</x>
-     <y>530</y>
+     <y>700</y>
      <width>51</width>
      <height>31</height>
     </rect>
@@ -212,7 +212,7 @@ QPushButton:pressed {
    <property name="geometry">
     <rect>
      <x>550</x>
-     <y>530</y>
+     <y>700</y>
      <width>31</width>
      <height>31</height>
     </rect>
@@ -232,7 +232,7 @@ color: white;</string>
    <property name="geometry">
     <rect>
      <x>10</x>
-     <y>531</y>
+     <y>701</y>
      <width>441</width>
      <height>31</height>
     </rect>
@@ -321,8 +321,8 @@ color: white;</string>
   <widget class="QWidget" name="layoutWidget">
    <property name="geometry">
     <rect>
-     <x>10</x>
-     <y>574</y>
+     <x>30</x>
+     <y>370</y>
      <width>561</width>
      <height>41</height>
     </rect>
@@ -381,6 +381,76 @@ color: white;</string>
      </widget>
     </item>
    </layout>
+  </widget>
+  <widget class="QComboBox" name="comboBoxGlassType">
+   <property name="geometry">
+    <rect>
+     <x>190</x>
+     <y>260</y>
+     <width>400</width>
+     <height>35</height>
+    </rect>
+   </property>
+   <property name="sizePolicy">
+    <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+     <horstretch>0</horstretch>
+     <verstretch>0</verstretch>
+    </sizepolicy>
+   </property>
+   <property name="sizeIncrement">
+    <size>
+     <width>0</width>
+     <height>0</height>
+    </size>
+   </property>
+   <property name="styleSheet">
+    <string notr="true"/>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_8">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>250</y>
+     <width>129</width>
+     <height>53</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>玻片类别：</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_9">
+   <property name="geometry">
+    <rect>
+     <x>30</x>
+     <y>310</y>
+     <width>129</width>
+     <height>53</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>病理号：</string>
+   </property>
+   <property name="alignment">
+    <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+   </property>
+  </widget>
+  <widget class="QTextEdit" name="textEditPerNum">
+   <property name="geometry">
+    <rect>
+     <x>190</x>
+     <y>320</y>
+     <width>400</width>
+     <height>35</height>
+    </rect>
+   </property>
+   <property name="styleSheet">
+    <string notr="true"/>
+   </property>
   </widget>
  </widget>
  <resources/>

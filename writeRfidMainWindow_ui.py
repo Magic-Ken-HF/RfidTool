@@ -14,7 +14,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 class Ui_WrideRfidMainWindow(object):
     def setupUi(self, WrideRfidMainWindow):
         WrideRfidMainWindow.setObjectName("WrideRfidMainWindow")
-        WrideRfidMainWindow.resize(678, 623)
+        WrideRfidMainWindow.resize(662, 759)
         WrideRfidMainWindow.setStyleSheet("/* 正常状态：明亮蓝 */\n"
 "QPushButton {\n"
 "    background-color: #2196F3;\n"
@@ -85,11 +85,11 @@ class Ui_WrideRfidMainWindow(object):
         self.comboBoxCode.setStyleSheet("")
         self.comboBoxCode.setObjectName("comboBoxCode")
         self.textBrowserShow = QtWidgets.QTextBrowser(WrideRfidMainWindow)
-        self.textBrowserShow.setGeometry(QtCore.QRect(30, 251, 561, 261))
+        self.textBrowserShow.setGeometry(QtCore.QRect(30, 421, 561, 261))
         self.textBrowserShow.setStyleSheet("")
         self.textBrowserShow.setObjectName("textBrowserShow")
         self.pushButtonConnect = QtWidgets.QPushButton(WrideRfidMainWindow)
-        self.pushButtonConnect.setGeometry(QtCore.QRect(460, 530, 51, 31))
+        self.pushButtonConnect.setGeometry(QtCore.QRect(460, 700, 51, 31))
         self.pushButtonConnect.setStyleSheet("/* 正常状态：亮橙 */\n"
 "QPushButton {\n"
 "    background-color: #FF9800;\n"
@@ -109,13 +109,13 @@ class Ui_WrideRfidMainWindow(object):
 "}")
         self.pushButtonConnect.setObjectName("pushButtonConnect")
         self.labelState = QtWidgets.QLabel(WrideRfidMainWindow)
-        self.labelState.setGeometry(QtCore.QRect(550, 530, 31, 31))
+        self.labelState.setGeometry(QtCore.QRect(550, 700, 31, 31))
         self.labelState.setStyleSheet("background-color:rgb(255, 0, 0);\n"
 "color: white;")
         self.labelState.setAlignment(QtCore.Qt.AlignCenter)
         self.labelState.setObjectName("labelState")
         self.layoutWidget = QtWidgets.QWidget(WrideRfidMainWindow)
-        self.layoutWidget.setGeometry(QtCore.QRect(10, 531, 441, 31))
+        self.layoutWidget.setGeometry(QtCore.QRect(10, 701, 441, 31))
         self.layoutWidget.setObjectName("layoutWidget")
         self.gridLayout = QtWidgets.QGridLayout(self.layoutWidget)
         self.gridLayout.setContentsMargins(0, 0, 0, 0)
@@ -163,7 +163,7 @@ class Ui_WrideRfidMainWindow(object):
         self.comboBoxDelay.setObjectName("comboBoxDelay")
         self.gridLayout.addWidget(self.comboBoxDelay, 0, 5, 1, 1)
         self.layoutWidget1 = QtWidgets.QWidget(WrideRfidMainWindow)
-        self.layoutWidget1.setGeometry(QtCore.QRect(10, 574, 561, 41))
+        self.layoutWidget1.setGeometry(QtCore.QRect(30, 370, 561, 41))
         self.layoutWidget1.setObjectName("layoutWidget1")
         self.gridLayout_2 = QtWidgets.QGridLayout(self.layoutWidget1)
         self.gridLayout_2.setContentsMargins(0, 0, 0, 0)
@@ -200,6 +200,28 @@ class Ui_WrideRfidMainWindow(object):
         self.pushButtonCheck.setSizePolicy(sizePolicy)
         self.pushButtonCheck.setObjectName("pushButtonCheck")
         self.gridLayout_2.addWidget(self.pushButtonCheck, 0, 3, 1, 1)
+        self.comboBoxGlassType = QtWidgets.QComboBox(WrideRfidMainWindow)
+        self.comboBoxGlassType.setGeometry(QtCore.QRect(190, 260, 400, 35))
+        sizePolicy = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.comboBoxGlassType.sizePolicy().hasHeightForWidth())
+        self.comboBoxGlassType.setSizePolicy(sizePolicy)
+        self.comboBoxGlassType.setSizeIncrement(QtCore.QSize(0, 0))
+        self.comboBoxGlassType.setStyleSheet("")
+        self.comboBoxGlassType.setObjectName("comboBoxGlassType")
+        self.label_8 = QtWidgets.QLabel(WrideRfidMainWindow)
+        self.label_8.setGeometry(QtCore.QRect(30, 250, 129, 53))
+        self.label_8.setAlignment(QtCore.Qt.AlignRight|QtCore.Qt.AlignTrailing|QtCore.Qt.AlignVCenter)
+        self.label_8.setObjectName("label_8")
+        self.label_9 = QtWidgets.QLabel(WrideRfidMainWindow)
+        self.label_9.setGeometry(QtCore.QRect(30, 310, 129, 53))
+        self.label_9.setAlignment(QtCore.Qt.AlignRight|QtCore.Qt.AlignTrailing|QtCore.Qt.AlignVCenter)
+        self.label_9.setObjectName("label_9")
+        self.textEditPerNum = QtWidgets.QTextEdit(WrideRfidMainWindow)
+        self.textEditPerNum.setGeometry(QtCore.QRect(190, 320, 400, 35))
+        self.textEditPerNum.setStyleSheet("")
+        self.textEditPerNum.setObjectName("textEditPerNum")
 
         self.retranslateUi(WrideRfidMainWindow)
         QtCore.QMetaObject.connectSlotsByName(WrideRfidMainWindow)
@@ -220,3 +242,5 @@ class Ui_WrideRfidMainWindow(object):
         self.pushButtonWrite.setText(_translate("WrideRfidMainWindow", "烧录"))
         self.pushButtonRead.setText(_translate("WrideRfidMainWindow", "读取"))
         self.pushButtonCheck.setText(_translate("WrideRfidMainWindow", "校验"))
+        self.label_8.setText(_translate("WrideRfidMainWindow", "玻片类别："))
+        self.label_9.setText(_translate("WrideRfidMainWindow", "病理号："))

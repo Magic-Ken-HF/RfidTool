@@ -13,7 +13,7 @@ class rfidSerial():
 
     def open(self,port,baudRate):
         try:
-            self.ser = serial.Serial(port=port, baudrate=baudRate)
+            self.ser = serial.Serial(port=port, baudrate=baudRate,parity=serial.PARITY_EVEN)
             self.ser.timeout = 3
             self.isConnected = True
             self.port=port
@@ -36,8 +36,8 @@ class rfidSerial():
         self.ser = None
         self.isConnected = False
 
-    def send(self, data):
-        rfidCheckData = bytearray([0x00, 0x28, 0x12, 0x02, 0x00, 0x09])
+    def send(self, data):#老版
+        rfidCheckData = bytearray([0x00, 0x28, 0x12, 0x02, 0x00, 0x10])
         rfidCheckData.extend(data)
         crcData = self.rfidCheck(rfidCheckData)
         lastData = bytearray([0x02]) # 头
@@ -47,7 +47,24 @@ class rfidSerial():
         return self.ser.write(lastData)
 
     def sendModbusRtu(self, data):
-        lastData = bytearray([0x01, 0x03, 0x20, 0x00, ])  # 头
+        lastData = bytearray([0x01, 0x10, 0x20, 0x01, 0x00, 0x20, 0x40 ])  # 头
+        lastData.extend(data)
+        crcData = self.crc16(lastData, True)
+        lastData.extend(bytearray([int(crcData[0:2], 16), int(crcData[2:4], 16)]))
+        print("发送：", lastData.hex())
+        self.ser.flushInput()
+        sss=self.ser.write(lastData)
+        aa=bin(sss)
+        time.sleep(self.waitTime)
+        data = self.ser.read_all()
+        if data is b'':
+            return None
+        cmd = data[1]
+        errId = data[2]
+        if cmd == 0x90:
+            return errId
+        elif cmd == 0x10:
+            return cmd
 
     def setWaitTime(self, seconds):
         self.waitTime = seconds
@@ -80,13 +97,15 @@ class rfidSerial():
         return data
 
     def getModbusRtu(self):
-        rfidCheckData = bytearray([0x01, 0x03, 0x80, 0x00, 0x00, 0x2A])
+        rfidCheckData = bytearray([0x01, 0x03, 0x20, 0x01, 0x00, 0x2A])
         # 设备号:0x01
         # cmd（读）:0x03
         # 寄存器地址，寄存器地址读标签块）：0x8000
         # 寄存器数量:0x002A (short长度) :84Bytes
-        crcData = self.crc16(rfidCheckData, False)
+        crcData = self.crc16(rfidCheckData, True)
         rfidCheckData.extend(bytearray([int(crcData[0:2], 16), int(crcData[2:4], 16)]))
+        print("发送：", rfidCheckData.hex())
+        self.ser.flushInput()
         self.ser.write(rfidCheckData)
         time.sleep(self.waitTime)
         data = self.ser.read_all()

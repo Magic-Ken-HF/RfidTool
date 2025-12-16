@@ -16,6 +16,7 @@ from aes import myAes
 '''
 provinces=[]
 code=[]
+glassType=[]
 class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
     def __init__(self):
         """初始化主窗口"""
@@ -71,6 +72,8 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
         ]
         global code
         code =["CD3","CD4","CD8"]
+        global glassType
+        glassType = ["正常玻片", "质控片"]
         port = ["COM1","COM2","COM3","COM4","COM5","COM6","COM7","COM8"]
         b_rate=["9600","19200","38400","57600","115200","230400","460800","96000"]
         delay=["1","2","3","4","5","6","7","8","9"]
@@ -83,6 +86,10 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
         self.comboBoxCode.clear()
         self.comboBoxCode.addItems(code)
         self.comboBoxCode.setCurrentIndex(int(self.config.get("code")))
+
+        self.comboBoxGlassType.clear()
+        self.comboBoxGlassType.addItems(glassType)
+        self.comboBoxGlassType.setCurrentIndex(0)
 
         self.comboBoxPort.clear()
         self.comboBoxPort.addItems(port)
@@ -119,21 +126,30 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
     def createRfid(self):
         try:
 
-            #fill_prefix = base64.b64encode(os.urandom(16)).decode() + '\n' # 数据长度36字节.24个加密字节，一个字节换行符，一字节省份，两字节项目ID(CD3,CD4,CD8=0,1,2),两字节机器编号，两字节玻片编号
+            #fill_prefix = base64.b64encode(os.urandom(16)).decode() + '\n' # 数据长度64字节.24个加密字节，一字节省份，两字节项目ID(CD3,CD4,CD8=0,1,2),两字节机器编号，两字节玻片编号
             #fill_prefix_bytes = fill_prefix.encode('utf-8')  # 确保是字节串（长度25）
-            fill_prefix = b'\x00' * 25 + b'\x0A' #26字节前缀+2省份+2玻片类型+2机器编号+2玻片编号+2空
+            fill_prefix = b'\x00' * 23 + b'\x0A' #26字节前缀+2省份+2玻片类型+2机器编号+2玻片编号+2空
             fill_prefix_bytes = fill_prefix  # 确保是字节串（长度25）
-            print(fill_prefix_bytes)
 
             # 原始数据
             Province_bytes = self.comboBoxProvince.currentIndex().to_bytes(2, byteorder='little')
             code_bytes = self.comboBoxCode.currentIndex().to_bytes(2, byteorder='little')
+            glass_bytes = self.comboBoxGlassType.currentIndex().to_bytes(2, byteorder='little')
             if int(self.glass_id) > 65532:
                 self.glass_id = 0
             glass_id_bytes = self.glass_id.to_bytes(2, byteorder='little')
             self.glass_id += 1
-            b_data = b''.join([Province_bytes, code_bytes, b'\x00' * 2, glass_id_bytes])
-            data = b''.join([fill_prefix_bytes, b_data, b'\x00' * 2])
+            b_data = b''.join([Province_bytes, code_bytes, b'\x00' * 2, glass_id_bytes])#2+2+2+2=8
+            perNum=self.textEditPerNum.toPlainText()
+            if len(perNum)!=12 and perNum!='':
+                QMessageBox.critical(self, "提示", f"输入的病理号需要为空或者12位字符。", QMessageBox.Ok)
+                return
+            perNum_bytes=b''
+            if perNum=='':
+                perNum_bytes=b'\x00'*12
+            else:
+                perNum_bytes = perNum.encode('utf-8')
+            data = b''.join([glass_bytes,fill_prefix_bytes, b_data, b'\x00' * 18,perNum_bytes]) #2+24+2+2+2+2+30=64
             print(data)
             print(f"填充后总长度：{len(data)}")  # 输出36
             self.writeData = data
@@ -145,85 +161,94 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
         except Exception as e:
             QMessageBox.critical(self, "提示", f"生成数据失败！请重试。错误：{e}。", QMessageBox.Ok)
 
-
-
-
     def write2Rfid(self):
-        if self.rfid.isOk():
-            if not self.wrIsOk:
-                QMessageBox.critical(self, "提示", "该数据已经写过一次了", QMessageBox.Ok)
-                return None
+        try :
+            if self.rfid.isOk():
+                if not self.wrIsOk:
+                    QMessageBox.critical(self, "提示", "该数据已经写过一次了", QMessageBox.Ok)
+                    return None
 
-            self.textBrowserShow.append("写入中")
-            QApplication.processEvents()
-            for i in range(1):
-                retData = hex(self.rfid.send(self.writeData))
-                self.textBrowserShow.append(f"写入数据响应：{retData}")
-                if retData=='0x2d':
-                    glassid=int.from_bytes(self.writeData[32:34], byteorder='little')
-                    self.textBrowserShow.append(f'写入成功。玻片ID:{glassid}')
-                else:
-                    self.textBrowserShow.append(f'写入失败：{retData}')
-                self.wrIsOk=False
-                return retData
-        else:
-            QMessageBox.critical(self, "提示", "请检查是否连接异常", QMessageBox.Ok)
-            return None
-    def readRfid(self):
-        if self.rfid.isOk():
-            self.textBrowserShow.append("读取中")
-            QApplication.processEvents()
-            for i in range(2):
-                getData = self.rfid.get()
-                if getData is None:
-                    if 1 == i:
-                        self.textBrowserShow.append(f"读取到数据：{getData}")
+                self.textBrowserShow.append("写入中")
+                QApplication.processEvents()
+                for i in range(1):
+                    retData = hex(self.rfid.sendModbusRtu(self.writeData))
+                    self.textBrowserShow.append(f"写入数据响应：{retData}")
+                    if retData == '0x10':
+                        glassid = int.from_bytes(self.writeData[32:34], byteorder='little')
+                        self.textBrowserShow.append(f'执行成功。玻片ID:{glassid}')
                     else:
-                        continue
-                else:
-                    self.textBrowserShow.append(f"读取到数据：{getData}")
-                    byte = getData[26:34]
-                    hex_str = " ".join(byte.hex()[i:i + 2] for i in range(0, len(byte.hex()), 2))
-                    self.textEditRead.setText(hex_str)
+                        self.textBrowserShow.append(f'执行失败：{retData}')
+                    self.wrIsOk = False
+                    return retData
+            else:
+                QMessageBox.critical(self, "提示", "请检查是否连接异常", QMessageBox.Ok)
+                return None
+        except Exception as e:
+            self.textBrowserShow.append(f"写入发生错误，错误：{e}")
 
-                    # 省份，项目编号，机器编号，玻璃编号,样本1(12)，项目1，样本2(12)，项目2，样本3，项目3
-                    #_, itemId, _, _, sample0, item0, sample1, item1, sample2, item2 = r
-                    deData=self.analysisRfidData(getData,False)
-                    global provinces
-                    global code
-                    self.textBrowserShow.append(f'解析数据结果:省份：{provinces[int(deData[0])]}。项目编号：{code[int(deData[1])]}。玻片ID:{int(deData[3])}')
-                    return getData
-        else:
-            QMessageBox.critical(self,"提示","请检查是否连接异常",QMessageBox.Ok)
-            return None
+
+    def readRfid(self):
+        try:
+            if self.rfid.isOk():
+                self.textBrowserShow.append("读取中")
+                QApplication.processEvents()
+                for i in range(2):
+                    getData = self.rfid.getModbusRtu()
+                    if getData is None:
+                        if 1 == i:
+                            self.textBrowserShow.append(f"没有读取到数据：{getData}")
+                        else:
+                            continue
+                    elif getData is int:
+                        self.textBrowserShow.append(f"发生错误，错误代码：{getData}")
+                    else:
+                        self.textBrowserShow.append(f"读取到数据：{getData}")
+                        byte = getData[26:34]
+                        hex_str = " ".join(byte.hex()[i:i + 2] for i in range(0, len(byte.hex()), 2))
+                        self.textEditRead.setText(hex_str)
+
+                        # 省份，项目编号，机器编号，玻璃编号,样本1(12)，项目1，样本2(12)，项目2，样本3，项目3
+                        # _, itemId, _, _, sample0, item0, sample1, item1, sample2, item2 = r
+                        deData = self.analysisRfidData(getData, False)
+                        global provinces
+                        global code
+                        global glassType
+                        self.textBrowserShow.append(
+                            f'解析数据结果:省份：{provinces[int(deData[0])]}。项目编号：{code[int(deData[1])]}。玻片ID:{int(deData[3])}。玻片类型:{int(deData[4])}。病理号:{deData[7]}')
+                        return getData
+            else:
+                QMessageBox.critical(self, "提示", "请检查是否连接异常", QMessageBox.Ok)
+                return None
+        except Exception as e:
+            self.textBrowserShow.append(f"读取发生错误，错误：{e}")
+
     def checkRfid(self):
         pass
 
     def analysisRfidData(self,data=b'',isBP=True):
-        if data is None:
-            return None
-        ret=myAes.analysisRfidData(data,isBP)
-        if ret is None:
+        if True:
             if isBP:
                 ret =[int.from_bytes(data[26:28],byteorder='little'),
                       int.from_bytes(data[28:30],byteorder='little'),
                       int.from_bytes(data[30:32],byteorder='little'),
                       int.from_bytes(data[32:34],byteorder='little'),
+                      int.from_bytes(data[0:2],byteorder='little'),
                       ]
             else:
                 ret = [int.from_bytes(data[26:28],byteorder='little'),
                       int.from_bytes(data[28:30],byteorder='little'),
                       int.from_bytes(data[30:32],byteorder='little'),
                       int.from_bytes(data[32:34],byteorder='little'),
+                      int.from_bytes(data[0:2],byteorder='little'),
 
                        data[34:46],
                        int.from_bytes(data[46:48],byteorder='little'),
-                       data[52:64],
+                       data[52:64].decode('utf-8'), #病理号
                        int.from_bytes(data[64:66], byteorder='little'),
                        data[66:78],
                        int.from_bytes(data[78:80], byteorder='little'),
                        ]
-        return ret
+            return ret
 
     def save_config(self):
         self.config['provinces'] = self.comboBoxProvince.currentIndex()
