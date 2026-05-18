@@ -3,14 +3,13 @@ import sys
 from logging import exception
 
 from PyQt5 import QtWidgets
-from PyQt5.QtWidgets import QMessageBox, QApplication
+from PyQt5.QtWidgets import QMessageBox, QApplication, QListView
 
 from rfid import rfidSerial
 from writeRfidMainWindow_ui import Ui_WrideRfidMainWindow
 import json
 import os
 from pathlib import Path
-from aes import myAes
 '''
 从0字节开始，RFID芯片内容，前26字节是加密内容，26 27字节是省份，28 29字节是拨片类型，0表示cd3，1表示cd4，2表示cd8，第52字节开始是写入的样本码。注意读写长度要2字节单位，注意大小端区别。你改完了记得对比一下旧的拨片。
 '''
@@ -31,6 +30,7 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
         self.init_ui()
         self.init_signal()
         self.rfid=rfidSerial()
+        self.connectRfid()
 
     def init_ui(self):
         if not self.jHandler.read_data():
@@ -102,12 +102,24 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
         self.comboBoxDelay.clear()
         self.comboBoxDelay.addItems(delay)
         self.comboBoxDelay.setCurrentIndex(int(self.config.get("delay")))
+
+        self.textBrowserShow.setStyleSheet('font-size: 15px ')
+
+        self.comboBoxGlassTypeCheck.clear()
+        self.comboBoxGlassTypeCheck.addItems(code)
+
+        bigComboBox = [self.comboBoxProvince, self.comboBoxCode, self.comboBoxGlassType,
+                       self.comboBoxPort, self.comboBoxBRate, self.comboBoxDelay,self.comboBoxGlassTypeCheck]
+        for comboBox in bigComboBox:
+            comboBox.setView(QListView())
+            comboBox.setStyleSheet('font-size: 25px ')
     def init_signal(self):
         self.pushButtonConnect.clicked.connect(self.connectRfid)
         self.pushButtonCreate.clicked.connect(self.createRfid)
         self.pushButtonWrite.clicked.connect(self.write2Rfid)
         self.pushButtonRead.clicked.connect(self.readRfid)
-        self.pushButtonCheck.clicked.connect(self.checkRfid)
+        self.pushButtonOneButton.clicked.connect(self.OneButton)
+        self.pushButtonCheckType.clicked.connect(self.checkType)
     def connectRfid(self):
         try:
             if self.switch:
@@ -172,7 +184,7 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
                 QApplication.processEvents()
                 for i in range(1):
                     retData = hex(self.rfid.sendModbusRtu(self.writeData))
-                    self.textBrowserShow.append(f"写入数据响应：{retData}")
+                    #self.textBrowserShow.append(f"写入数据响应：{retData}")
                     if retData == '0x10':
                         glassid = int.from_bytes(self.writeData[32:34], byteorder='little')
                         self.textBrowserShow.append(f'执行成功。玻片ID:{glassid}')
@@ -192,17 +204,17 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
             if self.rfid.isOk():
                 self.textBrowserShow.append("读取中")
                 QApplication.processEvents()
-                for i in range(2):
+                for i in range(1):
                     getData = self.rfid.getModbusRtu()
                     if getData is None:
                         if 1 == i:
-                            self.textBrowserShow.append(f"没有读取到数据：{getData}")
+                            self.textBrowserShow.append(f"读取失败：{getData}")
                         else:
                             continue
-                    elif getData is int:
-                        self.textBrowserShow.append(f"发生错误，错误代码：{getData}")
+                    elif type(getData) is int:
+                        self.textBrowserShow.append(f"操作失败，错误代码：{getData}")
                     else:
-                        self.textBrowserShow.append(f"读取到数据：{getData}")
+                        #self.textBrowserShow.append(f"读取到数据：{getData}")
                         byte = getData[26:34]
                         hex_str = " ".join(byte.hex()[i:i + 2] for i in range(0, len(byte.hex()), 2))
                         self.textEditRead.setText(hex_str)
@@ -214,17 +226,41 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
                         global code
                         global glassType
                         self.textBrowserShow.append(
-                            f'解析数据结果:省份：{provinces[int(deData[0])]}。项目编号：{code[int(deData[1])]}。玻片ID:{int(deData[3])}。玻片类型:{int(deData[4])}。病理号:{deData[7]}')
-                        return getData
+                            f'读取成功:省份：{provinces[int(deData[0])]}。项目编号：{code[int(deData[1])]}。玻片ID:{int(deData[3])}。玻片类型:{int(deData[4])}。病理号:{deData[7]}')
+                        return deData
             else:
                 QMessageBox.critical(self, "提示", "请检查是否连接异常", QMessageBox.Ok)
                 return None
         except Exception as e:
             self.textBrowserShow.append(f"读取发生错误，错误：{e}")
 
-    def checkRfid(self):
-        pass
+    def OneButton(self):
+        try:
+            self.createRfid()
+            self.write2Rfid()
+            self.readRfid()
+        except Exception as e:
+            self.textBrowserShow.append(f"读取发生错误，检查连接并重试，错误：{e}")
+            QMessageBox.critical(self, "提示", "请检查是否连接异常,并重试！", QMessageBox.Ok)
 
+
+
+    def checkType(self):
+        try:
+            data = self.readRfid()
+            index = self.comboBoxGlassTypeCheck.currentIndex()
+            global code
+            if int(data[1]) == index:
+                self.textBrowserShow.append(f'检查{code[index]}通过。')
+            else:
+                QMessageBox.critical(self, "警告", f"检查{code[index]}不通过!!!!!!!", QMessageBox.Ok)
+                self.textBrowserShow.append(f"检查{code[index]}不通过!!!!!!!!!!!!!")
+        except Exception as e:
+            self.textBrowserShow.append(f"读取发生错误，检查连接并重试，错误：{e}")
+            QMessageBox.critical(self, "提示", "请检查是否连接异常,并重试！", QMessageBox.Ok)
+
+
+    '''************************************以下是封装方法********************************************************'''
     def analysisRfidData(self,data=b'',isBP=True):
         if True:
             if isBP:

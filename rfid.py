@@ -1,7 +1,5 @@
 import serial
 import time
-from aes import myAes
-
 
 class rfidSerial():
     def __init__(self):
@@ -68,7 +66,7 @@ class rfidSerial():
 
     def setWaitTime(self, seconds):
         self.waitTime = seconds
-
+    #老版
     def get(self):
         rfidCheckData = bytearray([0x00, 0x04, 0x11, 0x02, 0x00, 0x15])  # 起始地址，cmd+data长度，cmd（读），读块，起始块，块数量(0x21*int,84bytes)
         crcData = self.rfidCheck(rfidCheckData)
@@ -88,14 +86,6 @@ class rfidSerial():
             return errId
         elif cmd == 0x11:
             return data[5:-2]
-    def getUID(self):
-        #sendData = bytearray([0x01,0x03, 0x20, 0x00, 0x00, 0x04,0x4F,0xC9])
-        sendData = bytearray([0x02,0x00, 0x04, 0x11, 0x02, 0x00, 0x15,0x02,0x03])
-        self.ser.write(sendData)
-        time.sleep(self.waitTime)
-        data = self.ser.read_all()
-        return data
-
     def getModbusRtu(self):
         rfidCheckData = bytearray([0x01, 0x03, 0x20, 0x01, 0x00, 0x2A])
         # 设备号:0x01
