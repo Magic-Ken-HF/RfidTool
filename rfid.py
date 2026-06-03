@@ -19,11 +19,6 @@ class rfidSerial():
         except Exception as e:
             self.isConnected = False
             raise
-    def rfidCheck(self, data):
-        result = 0x0000
-        for _data in data:
-            result ^= _data
-        return result
 
     def isOk(self):
         return self.isConnected and self.ser
@@ -33,16 +28,6 @@ class rfidSerial():
             self.ser.close()
         self.ser = None
         self.isConnected = False
-
-    def send(self, data):#老版
-        rfidCheckData = bytearray([0x00, 0x28, 0x12, 0x02, 0x00, 0x10])
-        rfidCheckData.extend(data)
-        crcData = self.rfidCheck(rfidCheckData)
-        lastData = bytearray([0x02]) # 头
-        lastData.extend(rfidCheckData) # 数据
-        lastData.extend(crcData.to_bytes(1, 'little', signed=False)) # CRC
-        lastData.extend(bytearray([0x03])) # 尾
-        return self.ser.write(lastData)
 
     def sendModbusRtu(self, data):
         lastData = bytearray([0x01, 0x10, 0x20, 0x01, 0x00, 0x20, 0x40 ])  # 头
@@ -55,7 +40,7 @@ class rfidSerial():
         aa=bin(sss)
         time.sleep(self.waitTime)
         data = self.ser.read_all()
-        if data is b'':
+        if data == b'':
             return None
         cmd = data[1]
         errId = data[2]
@@ -66,26 +51,7 @@ class rfidSerial():
 
     def setWaitTime(self, seconds):
         self.waitTime = seconds
-    #老版
-    def get(self):
-        rfidCheckData = bytearray([0x00, 0x04, 0x11, 0x02, 0x00, 0x15])  # 起始地址，cmd+data长度，cmd（读），读块，起始块，块数量(0x21*int,84bytes)
-        crcData = self.rfidCheck(rfidCheckData)
-        getCmd = bytearray([0x02])
-        getCmd.extend(rfidCheckData)
-        getCmd.extend(crcData.to_bytes(1, 'little', signed=False))
-        getCmd.extend(bytearray([0x03]))  #
-        self.ser.write(getCmd)
-        time.sleep(self.waitTime)
-        #头部前缀（6字节） + 原Base64段 + 换行符 + 状态段 + 尾部后缀（2字节）
-        data = self.ser.read_all()
-        if data is b'':
-            return None
-        cmd = data[3]
-        errId = data[4]
-        if cmd == 0x01:
-            return errId
-        elif cmd == 0x11:
-            return data[5:-2]
+
     def getModbusRtu(self):
         rfidCheckData = bytearray([0x01, 0x03, 0x20, 0x01, 0x00, 0x2A])
         # 设备号:0x01
@@ -99,7 +65,7 @@ class rfidSerial():
         self.ser.write(rfidCheckData)
         time.sleep(self.waitTime)
         data = self.ser.read_all()
-        if data is b'':
+        if data == b'':
             return None
         cmd = data[1]
         errId = data[2]

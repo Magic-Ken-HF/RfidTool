@@ -8,9 +8,7 @@ Rfid工具
 
 import sys
 import traceback
-
 from PyQt5.QtWidgets import QApplication
-from Crypto.Cipher import AES
 from writeRfidMainWindow import WrideRfidMainWindow
 
 

@@ -2,8 +2,9 @@ import base64
 import sys
 from logging import exception
 
-from PyQt5 import QtWidgets
-from PyQt5.QtWidgets import QMessageBox, QApplication, QListView
+from PyQt5 import QtWidgets, QtCore, QtGui
+from PyQt5.QtWidgets import QMessageBox, QApplication, QListView, QLineEdit
+from PyQt5.QtGui import QRegularExpressionValidator
 
 from rfid import rfidSerial
 from writeRfidMainWindow_ui import Ui_WrideRfidMainWindow
@@ -11,7 +12,7 @@ import json
 import os
 from pathlib import Path
 '''
-从0字节开始，RFID芯片内容，前26字节是加密内容，26 27字节是省份，28 29字节是拨片类型，0表示cd3，1表示cd4，2表示cd8，第52字节开始是写入的样本码。注意读写长度要2字节单位，注意大小端区别。你改完了记得对比一下旧的拨片。
+从0字节开始，RFID芯片内容，26 27字节是省份，28 29字节是玻片类型，0表示cd3，1表示cd4，2表示cd8，第52字节开始是写入的样本码。注意读写长度要2字节单位，注意大小端区别。
 '''
 provinces=[]
 code=[]
@@ -113,6 +114,46 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
         for comboBox in bigComboBox:
             comboBox.setView(QListView())
             comboBox.setStyleSheet('font-size: 25px ')
+
+        # 玻片批号输入框
+        self.labelSlideSerial = QtWidgets.QLabel(self.verticalLayoutWidget)
+        self.labelSlideSerial.setMinimumSize(QtCore.QSize(0, 50))
+        font = QtGui.QFont()
+        font.setPointSize(18)
+        self.labelSlideSerial.setFont(font)
+        self.labelSlideSerial.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignTrailing | QtCore.Qt.AlignVCenter)
+        self.labelSlideSerial.setObjectName("labelSlideSerial")
+        self.labelSlideSerial.setText("玻片批号：")
+        self.gridLayout_3.addWidget(self.labelSlideSerial, 6, 0, 1, 1)
+
+        self.lineEditSlideSerial = QLineEdit(self.verticalLayoutWidget)
+        self.lineEditSlideSerial.setMinimumSize(QtCore.QSize(0, 50))
+        font = QtGui.QFont()
+        font.setPointSize(15)
+        self.lineEditSlideSerial.setFont(font)
+        self.lineEditSlideSerial.setValidator(QRegularExpressionValidator(QtCore.QRegularExpression(r"^\d{0,12}$"), self))
+        self.lineEditSlideSerial.setObjectName("lineEditSlideSerial")
+        self.gridLayout_3.addWidget(self.lineEditSlideSerial, 6, 1, 1, 1)
+
+        # 修正参数输入框
+        self.labelCorrection = QtWidgets.QLabel(self.verticalLayoutWidget)
+        self.labelCorrection.setMinimumSize(QtCore.QSize(0, 50))
+        font = QtGui.QFont()
+        font.setPointSize(18)
+        self.labelCorrection.setFont(font)
+        self.labelCorrection.setAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignTrailing | QtCore.Qt.AlignVCenter)
+        self.labelCorrection.setObjectName("labelCorrection")
+        self.labelCorrection.setText("修正参数：")
+        self.gridLayout_3.addWidget(self.labelCorrection, 7, 0, 1, 1)
+
+        self.lineEditCorrection = QLineEdit(self.verticalLayoutWidget)
+        self.lineEditCorrection.setMinimumSize(QtCore.QSize(0, 50))
+        font = QtGui.QFont()
+        font.setPointSize(15)
+        self.lineEditCorrection.setFont(font)
+        self.lineEditCorrection.setValidator(QRegularExpressionValidator(QtCore.QRegularExpression(r"^\d+(\.\d{1,2})?$"), self))
+        self.lineEditCorrection.setObjectName("lineEditCorrection")
+        self.gridLayout_3.addWidget(self.lineEditCorrection, 7, 1, 1, 1)
     def init_signal(self):
         self.pushButtonConnect.clicked.connect(self.connectRfid)
         self.pushButtonCreate.clicked.connect(self.createRfid)
@@ -138,35 +179,93 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
     def createRfid(self):
         try:
 
-            #fill_prefix = base64.b64encode(os.urandom(16)).decode() + '\n' # 数据长度64字节.24个加密字节，一字节省份，两字节项目ID(CD3,CD4,CD8=0,1,2),两字节机器编号，两字节玻片编号
-            #fill_prefix_bytes = fill_prefix.encode('utf-8')  # 确保是字节串（长度25）
-            fill_prefix = b'\x00' * 23 + b'\x0A' #26字节前缀+2省份+2玻片类型+2机器编号+2玻片编号+2空
-            fill_prefix_bytes = fill_prefix  # 确保是字节串（长度25）
+            # 按偏移顺序定义各字段 (64 字节)
+            glass_bytes      = self.comboBoxGlassType.currentIndex().to_bytes(2, byteorder='little')   # 0-1   玻片类型
 
-            # 原始数据
-            Province_bytes = self.comboBoxProvince.currentIndex().to_bytes(2, byteorder='little')
-            code_bytes = self.comboBoxCode.currentIndex().to_bytes(2, byteorder='little')
-            glass_bytes = self.comboBoxGlassType.currentIndex().to_bytes(2, byteorder='little')
-            if int(self.glass_id) > 65532:
+            slideSerialText  = self.lineEditSlideSerial.text().strip()
+            if slideSerialText == '':
+                QMessageBox.critical(self, "提示", "请输入玻片批号，或输入0。", QMessageBox.Ok)
+                return
+            if not slideSerialText.isdigit():
+                QMessageBox.critical(self, "提示", "玻片批号只能输入数字。", QMessageBox.Ok)
+                return
+            if len(slideSerialText) > 12:
+                QMessageBox.critical(self, "提示", "玻片批号不能超过12位数字。", QMessageBox.Ok)
+                return
+            slide_serial_int = int(slideSerialText)
+            slide_serial_bytes = slide_serial_int.to_bytes(6, byteorder='little')                      # 2-7   玻片批号
+
+            correctionText  = self.lineEditCorrection.text().strip()
+            if correctionText == '':
+                QMessageBox.critical(self, "提示", "请输入修正参数。", QMessageBox.Ok)
+                return
+            try:
+                correction_val = float(correctionText)
+            except ValueError:
+                QMessageBox.critical(self, "提示", "修正参数格式错误，请输入数字。", QMessageBox.Ok)
+                return
+            if correction_val == 0:
+                QMessageBox.critical(self, "提示", "修正参数不能为0。", QMessageBox.Ok)
+                return
+            if '.' in correctionText and len(correctionText.split('.')[1]) > 2:
+                QMessageBox.critical(self, "提示", "修正参数最多两位小数。", QMessageBox.Ok)
+                return
+            if correction_val * 100 > 65535:
+                QMessageBox.critical(self, "提示", "修正参数超出范围(最大655.35)。", QMessageBox.Ok)
+                return
+            correction_bytes = int(round(correction_val * 100)).to_bytes(2, byteorder='little')        # 8-9   修正参数
+
+            fill_zeros       = b'\x00' * 14                                                             # 10-23 填充(全0)
+            separator        = b'\x00\x0A'                                                             # 24-25 分隔符
+            province_bytes   = self.comboBoxProvince.currentIndex().to_bytes(2, byteorder='little')    # 26-27 省份
+            code_bytes       = self.comboBoxCode.currentIndex().to_bytes(2, byteorder='little')        # 28-29 项目类型(CD3/CD4/CD8)
+            reserved_30_31   = b'\x00' * 2                                                             # 30-31 保留
+            if self.glass_id > 65532:
                 self.glass_id = 0
-            glass_id_bytes = self.glass_id.to_bytes(2, byteorder='little')
+            glass_id_bytes   = self.glass_id.to_bytes(2, byteorder='little')                           # 32-33 玻片编号
             self.glass_id += 1
-            b_data = b''.join([Province_bytes, code_bytes, b'\x00' * 2, glass_id_bytes])#2+2+2+2=8
-            perNum=self.textEditPerNum.toPlainText()
-            if len(perNum)!=12 and perNum!='':
+            reserved_34_51   = b'\x00' * 18                                                            # 34-51 保留
+
+            perNum = self.textEditPerNum.toPlainText()
+            if len(perNum) != 12 and perNum != '':
                 QMessageBox.critical(self, "提示", f"输入的病理号需要为空或者12位字符。", QMessageBox.Ok)
                 return
-            perNum_bytes=b''
-            if perNum=='':
-                perNum_bytes=b'\x00'*12
-            else:
-                perNum_bytes = perNum.encode('utf-8')
-            data = b''.join([glass_bytes,fill_prefix_bytes, b_data, b'\x00' * 18,perNum_bytes]) #2+24+2+2+2+2+30=64
+            perNum_bytes = b'\x00' * 12 if perNum == '' else perNum.encode('utf-8')                    # 52-63 病理号
+
+            # ============================================
+            # RFID 芯片 64 字节数据布局 (写入格式)
+            # 偏移   长度  字段
+            # ----   ----  ------
+            # 0-1     2B   玻片类型 (0=正常, 1=质控)
+            # 2-7     6B   玻片批号
+            # 8-9     2B   修正参数 (值×100, little-endian)
+            # 10-23  14B   填充(全0)
+            # 24-25   2B   分隔符 (\x00\x0A)
+            # 26-27   2B   省份索引
+            # 28-29   2B   项目类型 (0=CD3, 1=CD4, 2=CD8)
+            # 30-31   2B   保留
+            # 32-33   2B   玻片编号 (自增)
+            # 34-51  18B   保留
+            # 52-63  12B   病理号 (UTF-8 或全零)
+            # ============================================
+            data = b''.join([
+                glass_bytes,          # 0-1
+                slide_serial_bytes,   # 2-7
+                correction_bytes,     # 8-9
+                fill_zeros,           # 10-23
+                separator,            # 24-25
+                province_bytes,       # 26-27
+                code_bytes,           # 28-29
+                reserved_30_31,       # 30-31
+                glass_id_bytes,       # 32-33
+                reserved_34_51,       # 34-51
+                perNum_bytes,         # 52-63
+            ])
             print(data)
-            print(f"填充后总长度：{len(data)}")  # 输出36
+            print(f"填充后总长度：{len(data)}")
             self.writeData = data
             self.wrIsOk = True
-            hex_str = " ".join(b_data.hex()[i:i + 2] for i in range(0, len(b_data.hex()), 2))
+            hex_str = " ".join(data[26:34].hex()[i:i + 2] for i in range(0, len(data[26:34].hex()), 2))
             self.textEditWride.setText(hex_str)
             self.textBrowserShow.append(f'已生成内容：{hex_str}')
 
@@ -218,15 +317,13 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
                         byte = getData[26:34]
                         hex_str = " ".join(byte.hex()[i:i + 2] for i in range(0, len(byte.hex()), 2))
                         self.textEditRead.setText(hex_str)
-
-                        # 省份，项目编号，机器编号，玻璃编号,样本1(12)，项目1，样本2(12)，项目2，样本3，项目3
-                        # _, itemId, _, _, sample0, item0, sample1, item1, sample2, item2 = r
-                        deData = self.analysisRfidData(getData, False)
+                        deData = self.analysisRfidData(getData)
                         global provinces
                         global code
                         global glassType
+                        # deData[0]=玻片类型, [1]=批号, [2]=修正参数, [3]=省份, [4]=项目, [5]=玻片编号, [6]=病理号
                         self.textBrowserShow.append(
-                            f'读取成功:省份：{provinces[int(deData[0])]}。项目编号：{code[int(deData[1])]}。玻片ID:{int(deData[3])}。玻片类型:{int(deData[4])}。病理号:{deData[7]}')
+                            f'读取成功:玻片类型:{glassType[int(deData[0])]}。玻片批号:{deData[1]}。修正参数:{deData[2]/100:.2f}。省份：{provinces[int(deData[3])]}。项目编号：{code[int(deData[4])]}。玻片ID:{int(deData[5])}。病理号:{deData[6]}')
                         return deData
             else:
                 QMessageBox.critical(self, "提示", "请检查是否连接异常", QMessageBox.Ok)
@@ -250,7 +347,7 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
             data = self.readRfid()
             index = self.comboBoxGlassTypeCheck.currentIndex()
             global code
-            if int(data[1]) == index:
+            if int(data[4]) == index:
                 self.textBrowserShow.append(f'检查{code[index]}通过。')
             else:
                 QMessageBox.critical(self, "警告", f"检查{code[index]}不通过!!!!!!!", QMessageBox.Ok)
@@ -261,30 +358,29 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
 
 
     '''************************************以下是封装方法********************************************************'''
-    def analysisRfidData(self,data=b'',isBP=True):
-        if True:
-            if isBP:
-                ret =[int.from_bytes(data[26:28],byteorder='little'),
-                      int.from_bytes(data[28:30],byteorder='little'),
-                      int.from_bytes(data[30:32],byteorder='little'),
-                      int.from_bytes(data[32:34],byteorder='little'),
-                      int.from_bytes(data[0:2],byteorder='little'),
-                      ]
-            else:
-                ret = [int.from_bytes(data[26:28],byteorder='little'),
-                      int.from_bytes(data[28:30],byteorder='little'),
-                      int.from_bytes(data[30:32],byteorder='little'),
-                      int.from_bytes(data[32:34],byteorder='little'),
-                      int.from_bytes(data[0:2],byteorder='little'),
-
-                       data[34:46],
-                       int.from_bytes(data[46:48],byteorder='little'),
-                       data[52:64].decode('utf-8'), #病理号
-                       int.from_bytes(data[64:66], byteorder='little'),
-                       data[66:78],
-                       int.from_bytes(data[78:80], byteorder='little'),
-                       ]
-            return ret
+    def analysisRfidData(self,data=b''):
+        # ============================================
+        # RFID 芯片读取解析 (与写入格式一致)
+        # 偏移   长度  返回值索引  字段
+        # ----   ----  ---------  ------
+        # 0-1     2B    [0]       玻片类型
+        # 2-7     6B    [1]       玻片批号
+        # 8-9     2B    [2]       修正参数 (值×100)
+        # 26-27   2B    [3]       省份
+        # 28-29   2B    [4]       项目类型
+        # 32-33   2B    [5]       玻片编号
+        # 52-63  12B    [6]       病理号
+        # ============================================
+        ret = [
+            int.from_bytes(data[0:2],   byteorder='little'),  # [0] 玻片类型    0-1
+            int.from_bytes(data[2:8],   byteorder='little'),  # [1] 玻片批号    2-7
+            int.from_bytes(data[8:10],  byteorder='little'),  # [2] 修正参数    8-9
+            int.from_bytes(data[26:28], byteorder='little'),  # [3] 省份         26-27
+            int.from_bytes(data[28:30], byteorder='little'),  # [4] 项目类型    28-29
+            int.from_bytes(data[32:34], byteorder='little'),  # [5] 玻片编号    32-33
+            data[52:64].decode('utf-8'),                      # [6] 病理号       52-63
+        ]
+        return ret
 
     def save_config(self):
         self.config['provinces'] = self.comboBoxProvince.currentIndex()
