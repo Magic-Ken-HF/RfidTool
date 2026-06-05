@@ -4,5 +4,6 @@ dist/
 .venv/
 result/
 .idea/
+.vscode/
 __pycache__/
 #文件

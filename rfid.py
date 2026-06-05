@@ -33,14 +33,13 @@ class rfidSerial():
         lastData = bytearray([0x01, 0x10, 0x20, 0x01, 0x00, 0x20, 0x40 ])  # 头
         lastData.extend(data)
         crcData = self.crc16(lastData, True)
-        lastData.extend(bytearray([int(crcData[0:2], 16), int(crcData[2:4], 16)]))
+        lastData.extend(crcData)
         print("发送：", lastData.hex())
         self.ser.flushInput()
-        sss=self.ser.write(lastData)
-        aa=bin(sss)
+        self.ser.write(lastData)
         time.sleep(self.waitTime)
-        data = self.ser.read_all()
-        if data == b'':
+        data = self.ser.read(8)  # 写响应最大8字节: addr+func+start_addr(2)+reg_count(2)+crc(2)
+        if len(data) < 4:
             return None
         cmd = data[1]
         errId = data[2]
@@ -53,19 +52,15 @@ class rfidSerial():
         self.waitTime = seconds
 
     def getModbusRtu(self):
-        rfidCheckData = bytearray([0x01, 0x03, 0x20, 0x01, 0x00, 0x2A])
-        # 设备号:0x01
-        # cmd（读）:0x03
-        # 寄存器地址，寄存器地址读标签块）：0x8000
-        # 寄存器数量:0x002A (short长度) :84Bytes
+        rfidCheckData = bytearray([0x01, 0x03, 0x20, 0x01, 0x00, 0x20])
         crcData = self.crc16(rfidCheckData, True)
-        rfidCheckData.extend(bytearray([int(crcData[0:2], 16), int(crcData[2:4], 16)]))
+        rfidCheckData.extend(crcData)
         print("发送：", rfidCheckData.hex())
         self.ser.flushInput()
         self.ser.write(rfidCheckData)
         time.sleep(self.waitTime)
-        data = self.ser.read_all()
-        if data == b'':
+        data = self.ser.read(69)  # 读响应最大69字节: addr+func+byte_cnt+data(64)+crc(2)
+        if len(data) < 4:
             return None
         cmd = data[1]
         errId = data[2]
@@ -74,22 +69,19 @@ class rfidSerial():
         elif cmd == 0x03:
             return data[3:-2]
 
-    def crc16(self,x, invert):
-        """
-        crc16校验， 返回4个长度的字符串
-        :param x:
-        :param invert:
-        :return:
-        """
+    def crc16(self, data, invert=True):
         a = 0xFFFF
         b = 0xA001
-        for byte in x:
+        for byte in data:
             a ^= byte
-            for i in range(8):
-                last = a % 2
-                a >>= 1
-                if last == 1:
-                    a ^= b
-        s = hex(a).upper()
-        s = s[0:2] + '0' * (6 - len(s)) + s[2:]
-        return s[2:4] + s[4:6] if not invert else s[4:6] + s[2:4]
+            for _ in range(8):
+                if a & 1:
+                    a = (a >> 1) ^ b
+                else:
+                    a >>= 1
+        low = a & 0xFF
+        high = (a >> 8) & 0xFF
+        if invert:
+            return bytes([low, high])  # 低字节在前 (Modbus RTU 标准)
+        else:
+            return bytes([high, low])
