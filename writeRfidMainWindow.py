@@ -305,6 +305,10 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
             self.textBrowserShow.append(f"检查{self.code[index]}不通过!!!!!!!!!!!!!")
 
     def analysisRfidData(self,data=b''):
+        if data[52:64] == b'\x00' * 12:
+            pathologyNumber = ''
+        else:            
+            pathologyNumber = data[52:64].decode('utf-8')
         ret = [
             int.from_bytes(data[0:2],   byteorder='little'),
             int.from_bytes(data[2:8],   byteorder='little'),
@@ -313,7 +317,7 @@ class WrideRfidMainWindow(QtWidgets.QMainWindow, Ui_WrideRfidMainWindow):
             int.from_bytes(data[28:30], byteorder='little'),
             int.from_bytes(data[30:32], byteorder='little'),
             int.from_bytes(data[32:34], byteorder='little'),
-            data[52:64].decode('utf-8'),
+            pathologyNumber,
         ]
         return ret
 
